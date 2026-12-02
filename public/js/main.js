@@ -7,6 +7,8 @@ import { addPellets, stepPellets, clampPellets } from './feed.js';
 import { loadState, saveState } from './state.js';
 import { findBackground, findForeground, DEFAULT_FLOOR_Y, BACKGROUNDS } from './scenes.js';
 import { createScene } from './scene.js';
+import { isUploadId, getUploadImage } from './uploads.js';
+import { initUI } from './ui.js';
 
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById('tank');
@@ -31,10 +33,12 @@ export const app = {
   sprites: {},
   // hooks the UI/uploads can replace to resolve custom ("up:") pictures
   resolveBackground: async id => {
+    if (isUploadId(id)) return { img: await getUploadImage(id), floorY: DEFAULT_FLOOR_Y };
     const b = findBackground(id) ?? BACKGROUNDS[0];
     return { img: await loadImage(b.src), floorY: b.floorY };
   },
   resolveForeground: async id => {
+    if (isUploadId(id)) return getUploadImage(id);
     const f = id ? findForeground(id) : null;
     return f ? loadImage(f.src) : null;
   },
@@ -90,7 +94,9 @@ window.addEventListener('resize', onResize);
 // Taps on creatures (the controls bar in ui.js handles taps on open water)
 canvas.addEventListener('pointerdown', e => {
   const r = canvas.getBoundingClientRect();
-  app.lastTapHitCreature = app.tap(e.clientX - r.left, e.clientY - r.top);
+  const x = e.clientX - r.left, y = e.clientY - r.top;
+  app.lastTapHitCreature = app.tap(x, y);
+  if (!app.lastTapHitCreature) app.onWaterTap?.(x, y);
 });
 
 let last = performance.now();
@@ -103,6 +109,8 @@ function frame(now) {
   scene.draw(dt, app.creatures, app.pellets, app.sprites, app.bubbles);
   requestAnimationFrame(frame);
 }
+
+initUI(app);
 
 async function start() {
   await Promise.all(Object.entries(CREATURES).map(async ([id, d]) => {
