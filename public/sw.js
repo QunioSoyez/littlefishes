@@ -2,10 +2,11 @@
 // cache in the background, so an update shows up on the next launch.
 // Bump CACHE when the file list changes; old caches are deleted on activate.
 
-const CACHE = 'lf-v1';
+const CACHE = 'lf-v2';
 const CREATURES = ['bubblefish', 'clownfish', 'crab', 'pufferfish', 'seahorse', 'starfish', 'stingray', 'swordfish'];
 const FILES = [
-  './', 'index.html', 'styles.css', 'manifest.webmanifest',
+  './', 'index.html', 'landing.css', 'tank', 'styles.css', 'manifest.webmanifest', 'favicon.ico',
+  'assets/logo/littlefishes-logo.webp', 'assets/logo/littlefishes-logo-460.webp',
   'js/main.js', 'js/scene.js', 'js/scenes.js', 'js/creatures.js', 'js/feed.js', 'js/bubbles.js',
   'js/state.js', 'js/ui.js', 'js/uploads.js', 'js/wakelock.js',
   'assets/backgrounds/reef.webp', 'assets/backgrounds/thumbs/reef.webp',

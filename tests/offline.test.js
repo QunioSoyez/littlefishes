@@ -12,11 +12,15 @@ const cached = new Set([...listed,
   ...swCreatures.flatMap(id => [`assets/creatures/${id}.webp`, `assets/creatures/thumbs/${id}.webp`])]);
 
 test('every file the offline cache lists exists', () => {
-  for (const f of cached) if (f !== './') assert.ok(existsSync(new URL(f, root)), f);
+  // pretty URLs: Cloudflare serves /tank from tank.html
+  for (const f of cached) if (f !== './') assert.ok(existsSync(new URL(f, root)) || existsSync(new URL(`${f}.html`, root)), f);
 });
 
 test('every app script, creature and scene picture is cached for offline', () => {
   for (const f of readdirSync(new URL('js/', root))) assert.ok(cached.has(`js/${f}`), `js/${f}`);
+  for (const f of readdirSync(root).filter(f => /\.(html|css)$/.test(f))) {
+    assert.ok(cached.has(f) || cached.has(f.replace(/\.html$/, '')), f);
+  }
   for (const d of Object.values(CREATURES)) { assert.ok(cached.has(d.sprite), d.sprite); assert.ok(cached.has(d.thumb), d.thumb); }
   for (const s of [...BACKGROUNDS, ...FOREGROUNDS]) { assert.ok(cached.has(s.src), s.src); assert.ok(cached.has(s.thumb), s.thumb); }
 });

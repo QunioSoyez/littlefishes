@@ -4,59 +4,64 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0b5f86">
-  <title>littlefishes</title>
-  <link rel="icon" href="assets/icons/icon-192.png">
+  <title>Little Fishes, a cartoon aquarium for your desk</title>
+  <meta name="description" content="A cartoon aquarium for a spare phone on your desk. Feed the fish, tap them, change the scene.">
+  <link rel="icon" href="favicon.ico">
   <link rel="apple-touch-icon" href="assets/icons/icon-192.png">
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="landing.css">
 </head>
 <body>
-  <canvas id="tank" aria-label="Aquarium. Tap a creature to make it react; tap the water for controls."></canvas>
+  <main>
+    <h1>
+      <img src="assets/logo/littlefishes-logo.webp"
+           srcset="assets/logo/littlefishes-logo-460.webp 460w, assets/logo/littlefishes-logo.webp 917w"
+           sizes="(max-width: 600px) 90vw, 560px"
+           width="917" height="500" alt="Little Fishes">
+    </h1>
+    <p class="tagline">Cartoon aquarium for your desk</p>
 
-  <nav id="bar" hidden aria-label="Aquarium controls">
-    <button id="btn-feed" class="bubble">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="8" r="2.6"/><circle cx="15" cy="6" r="2.2"/><circle cx="11" cy="14" r="2.8"/><circle cx="17.5" cy="15" r="2.2"/><circle cx="8" cy="19.5" r="1.9"/></svg>
-      <span>Feed</span>
-    </button>
-    <button id="btn-creatures" class="bubble" data-panel="creatures">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12c2.5-4.5 7.5-6 12-4l5-3v14l-5-3c-4.5 2-9.5.5-12-4z"/><circle cx="7.5" cy="11" r="1.2" class="eye"/></svg>
-      <span>Creatures</span>
-    </button>
-    <button id="btn-scene" class="bubble" data-panel="scene">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 16l5-5 4 4 3-3 6 6" class="line"/><circle cx="16.5" cy="9" r="1.6" class="eye"/></svg>
-      <span>Scene</span>
-    </button>
-    <button id="btn-fullscreen" class="bubble small" hidden aria-label="Full screen">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" class="line"/></svg>
-    </button>
-  </nav>
+    <a class="launch" href="tank">Open the aquarium</a>
 
-  <section id="panel-creatures" class="panel" hidden aria-label="Creatures">
-    <header>
-      <h2>Creatures</h2>
-      <p id="creature-count"></p>
-      <button class="close" aria-label="Close">×</button>
-    </header>
-    <div id="creature-grid" class="grid"></div>
-    <footer><button id="btn-reset" class="text-btn">Reset to the starter tank</button></footer>
-  </section>
+    <section class="how" aria-labelledby="how-title">
+      <h2 id="how-title">How to use it</h2>
+      <ul>
+        <li>
+          <img src="assets/creatures/thumbs/clownfish.webp" alt="">
+          <p><strong>Tap a creature</strong> and it blows bubbles and darts off.</p>
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" class="ring"/><circle cx="9" cy="9" r="2"/></svg>
+          <p><strong>Tap the water</strong> to bring up the controls. They tuck away again after a few seconds.</p>
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="7" cy="8" r="2.6"/><circle cx="15" cy="6" r="2.2"/><circle cx="11" cy="14" r="2.8"/><circle cx="17.5" cy="15" r="2.2"/><circle cx="8" cy="19.5" r="1.9"/></svg>
+          <p><strong>Feed</strong> drops pellets where you tapped. The fish race for them, and the crab and starfish clean up what lands on the sand.</p>
+        </li>
+        <li>
+          <img src="assets/creatures/thumbs/seahorse.webp" alt="">
+          <p><strong>Creatures</strong> adds or removes fish, a crab, a starfish and more, up to 15 in the tank.</p>
+        </li>
+        <li>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3" class="ring"/><path d="M3 16l5-5 4 4 3-3 6 6" class="ring"/></svg>
+          <p><strong>Scene</strong> changes the background and the coral in front. Use a photo of your own, or a transparent PNG for the front layer.</p>
+        </li>
+        <li>
+          <img src="assets/icons/icon-192.png" alt="" class="app-icon">
+          <p><strong>On a desk phone</strong>, choose <em>Add to Home screen</em> in the browser menu. It opens full screen, keeps the screen on and works without internet. Turn the phone sideways for the best view.</p>
+        </li>
+      </ul>
+    </section>
 
-  <section id="panel-scene" class="panel" hidden aria-label="Scene">
-    <header>
-      <h2>Scene</h2>
-      <button class="close" aria-label="Close">×</button>
-    </header>
-    <h3>Background</h3>
-    <div id="bg-row" class="row"></div>
-    <h3>Front plants and coral</h3>
-    <div id="fg-row" class="row"></div>
-  </section>
-
-  <div id="toast" role="status" hidden></div>
-
-  <script type="module" src="js/main.js"></script>
+    <footer>
+      Your tank is saved on your phone. Nothing is sent anywhere.
+      <a href="https://github.com/QunioSoyez/littlefishes">Source on GitHub</a>
+    </footer>
+  </main>
+  <script>
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  </script>
 </body>
 </html>
