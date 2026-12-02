@@ -9,6 +9,7 @@ import { findBackground, findForeground, DEFAULT_FLOOR_Y, BACKGROUNDS } from './
 import { createScene } from './scene.js';
 import { isUploadId, getUploadImage } from './uploads.js';
 import { initUI } from './ui.js';
+import { keepAwake } from './wakelock.js';
 
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById('tank');
@@ -120,6 +121,8 @@ async function start() {
   app.syncTank();
   last = performance.now();
   requestAnimationFrame(frame);
+  keepAwake({ onUnsupported: () => app.toast?.("This browser can't keep the screen on. Set the phone's screen timeout to its longest.") });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(e => console.warn('offline mode unavailable', e));
 }
 
 start();
