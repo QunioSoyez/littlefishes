@@ -1,4 +1,4 @@
-// Controls: tap open water -> bubble bar (Feed / Creatures / Scene).
+// Controls: tap open water -> bubble bar (Feed / Creatures / Scene / Sound).
 // Panels slide up from the bottom. The bar hides after 5 s with no touches.
 
 import { CREATURES, DEFAULT_TANK } from './creatures.js';
@@ -11,7 +11,7 @@ const $ = sel => document.querySelector(sel);
 
 export function initUI(app) {
   const bar = $('#bar'), toastEl = $('#toast');
-  const panels = { creatures: $('#panel-creatures'), scene: $('#panel-scene') };
+  const panels = { creatures: $('#panel-creatures'), scene: $('#panel-scene'), sound: $('#panel-sound') };
   let hideTimer = null, openPanel = null, lastWaterX = null;
 
   // ---- bar ----------------------------------------------------------------
@@ -40,6 +40,7 @@ export function initUI(app) {
   $('#btn-feed').addEventListener('click', () => { app.feed(lastWaterX ?? undefined); armHide(); });
   $('#btn-creatures').addEventListener('click', () => togglePanel('creatures'));
   $('#btn-scene').addEventListener('click', () => togglePanel('scene'));
+  $('#btn-sound').addEventListener('click', () => togglePanel('sound'));
 
   const fsBtn = $('#btn-fullscreen');
   const standalone = matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matches;
@@ -58,7 +59,9 @@ export function initUI(app) {
     if (openPanel) panels[openPanel].classList.remove('open');
     openPanel = name;
     clearTimeout(hideTimer);
-    if (name === 'creatures') renderCreatures(); else renderScene();
+    if (name === 'creatures') renderCreatures();
+    else if (name === 'scene') renderScene();
+    else renderSound();
     panels[name].hidden = false;
     requestAnimationFrame(() => panels[name].classList.add('open'));
     for (const b of bar.querySelectorAll('[data-panel]')) b.classList.toggle('active', b.dataset.panel === name);
@@ -194,6 +197,21 @@ export function initUI(app) {
     });
     row.replaceChildren(...els, add);
   }
+
+  // ---- sound panel --------------------------------------------------------
+  const swOcean = $('#sw-ocean'), swEffects = $('#sw-effects');
+  function renderSound() {
+    swOcean.checked = app.state.soundOcean;
+    swEffects.checked = app.state.soundEffects;
+  }
+  swOcean.addEventListener('change', () => {
+    app.state.soundOcean = swOcean.checked; app.save();
+    app.sound.setOcean(swOcean.checked);
+  });
+  swEffects.addEventListener('change', () => {
+    app.state.soundEffects = swEffects.checked; app.save();
+    app.sound.setEffects(swEffects.checked);
+  });
 
   // ---- toast --------------------------------------------------------------
   let toastTimer;

@@ -8,7 +8,8 @@ export const STORAGE_KEY = 'littlefishes:v1';
 const VERSION = 1;
 
 export function defaultState() {
-  return { version: VERSION, tank: { ...DEFAULT_TANK }, backgroundId: 'reef', foregroundId: 'reef-coral' };
+  return { version: VERSION, tank: { ...DEFAULT_TANK }, backgroundId: 'reef', foregroundId: 'reef-coral',
+    soundOcean: true, soundEffects: true };
 }
 
 export function totalCreatures(state) {
@@ -33,7 +34,10 @@ export function loadState(storage) {
   const bg = typeof raw.backgroundId === 'string' && raw.backgroundId ? raw.backgroundId : def.backgroundId;
   const fg = raw.foregroundId === null || (typeof raw.foregroundId === 'string' && raw.foregroundId)
     ? raw.foregroundId : def.foregroundId;
-  return { version: VERSION, tank, backgroundId: bg, foregroundId: fg };
+  // sound switches: only real booleans count; anything else (or missing) means on
+  const soundOcean = typeof raw.soundOcean === 'boolean' ? raw.soundOcean : def.soundOcean;
+  const soundEffects = typeof raw.soundEffects === 'boolean' ? raw.soundEffects : def.soundEffects;
+  return { version: VERSION, tank, backgroundId: bg, foregroundId: fg, soundOcean, soundEffects };
 }
 
 export function saveState(storage, state) {

@@ -75,3 +75,34 @@ test('round-trip save/load', () => {
   saveState(st, s);
   assert.deepEqual(loadState(st), s);
 });
+
+test('sound settings default on', () => {
+  const s = defaultState();
+  assert.equal(s.soundOcean, true);
+  assert.equal(s.soundEffects, true);
+});
+
+test('sound settings survive a save/load', () => {
+  const st = memStorage();
+  const s = defaultState();
+  s.soundOcean = false; s.soundEffects = false;
+  saveState(st, s);
+  const back = loadState(st);
+  assert.equal(back.soundOcean, false);
+  assert.equal(back.soundEffects, false);
+});
+
+test('old or bad sound values fall back to on', () => {
+  const old = loadState(memStorage({ [STORAGE_KEY]: JSON.stringify({
+    version: 1, tank: { crab: 2 }, backgroundId: 'up:7', foregroundId: null }) }));
+  assert.equal(old.soundOcean, true);
+  assert.equal(old.soundEffects, true);
+  assert.deepEqual(old.tank, { crab: 2 });
+  assert.equal(old.backgroundId, 'up:7');
+  for (const bad of ['no', 0, null, 1]) {
+    const s = loadState(memStorage({ [STORAGE_KEY]: JSON.stringify({
+      version: 1, tank: {}, soundOcean: bad, soundEffects: bad }) }));
+    assert.equal(s.soundOcean, true, String(bad));
+    assert.equal(s.soundEffects, true, String(bad));
+  }
+});

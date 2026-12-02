@@ -24,3 +24,7 @@ test('every app script, creature and scene picture is cached for offline', () =>
   for (const d of Object.values(CREATURES)) { assert.ok(cached.has(d.sprite), d.sprite); assert.ok(cached.has(d.thumb), d.thumb); }
   for (const s of [...BACKGROUNDS, ...FOREGROUNDS]) { assert.ok(cached.has(s.src), s.src); assert.ok(cached.has(s.thumb), s.thumb); }
 });
+
+test('every sound file is cached for offline', () => {
+  for (const f of readdirSync(new URL('assets/sounds/', root))) assert.ok(cached.has(`assets/sounds/${f}`), `assets/sounds/${f}`);
+});

@@ -29,6 +29,9 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 16l5-5 4 4 3-3 6 6" class="line"/><circle cx="16.5" cy="9" r="1.6" class="eye"/></svg>
       <span>Scene</span>
     </button>
+    <button id="btn-sound" class="bubble small" data-panel="sound" aria-label="Sound">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6M18 6.5a7.8 7.8 0 0 1 0 11" class="line"/></svg>
+    </button>
     <button id="btn-fullscreen" class="bubble small" hidden aria-label="Full screen">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5" class="line"/></svg>
     </button>
@@ -53,6 +56,15 @@
     <div id="bg-row" class="row"></div>
     <h3>Front plants and coral</h3>
     <div id="fg-row" class="row"></div>
+  </section>
+
+  <section id="panel-sound" class="panel" hidden aria-label="Sound">
+    <header>
+      <h2>Sound</h2>
+      <button class="close" aria-label="Close">×</button>
+    </header>
+    <label class="switch"><span>Ocean</span><input type="checkbox" id="sw-ocean" role="switch"><i aria-hidden="true"></i></label>
+    <label class="switch"><span>Sound effects</span><input type="checkbox" id="sw-effects" role="switch"><i aria-hidden="true"></i></label>
   </section>
 
   <div id="toast" role="status" hidden></div>

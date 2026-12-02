@@ -10,6 +10,7 @@ import { createScene } from './scene.js';
 import { isUploadId, getUploadImage } from './uploads.js';
 import { initUI } from './ui.js';
 import { keepAwake } from './wakelock.js';
+import { createSound } from './sound.js';
 
 const params = new URLSearchParams(location.search);
 const canvas = document.getElementById('tank');
@@ -57,7 +58,7 @@ export const app = {
     }
   },
 
-  feed(x) { addPellets(app.pellets, world, rng, x); },
+  feed(x) { addPellets(app.pellets, world, rng, x); app.sound.playFeed(); },
 
   /** Screen tap/click at (x, y) in CSS px. Returns true if it hit a creature. */
   tap(x, y) {
@@ -67,6 +68,7 @@ export const app = {
     startle(c, world, rng);
     const m = mouthPoint(c, world);
     addBubbles(app.bubbles, m.x, m.y - 4, rng, Math.max(0.8, sizeUnit(world) / 400));
+    app.sound.playReaction(rng);
     return true;
   },
 
@@ -85,7 +87,15 @@ export const app = {
     onResize();
   },
 };
+app.sound = createSound({ ocean: app.state.soundOcean, effects: app.state.soundEffects });
 window.littlefishes = app; // handy in the browser console
+
+// Phones only allow sound after a touch. For finger taps browsers count the
+// pointerup (not the pointerdown) as the "user gesture", so listen to both;
+// unlock() is cheap to repeat and also resumes sound after the screen was off.
+for (const type of ['pointerdown', 'pointerup']) {
+  document.addEventListener(type, () => { app.sound.unlock(); }, { capture: true });
+}
 
 function onResize() {
   scene.resize();
