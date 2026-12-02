@@ -83,6 +83,14 @@ Each creature has a definition (data, one place): sprite, natural facing (left/r
 - Creatures may overlap one another; no collision avoidance.
 - Sizes tuned so a tank of ~6 reads well on a phone; swordfish/stingray largest, seahorse/starfish smallest.
 
+### Tapping a creature (added 2026-12-02, Michael's request)
+- Tap/click a creature → it blows a little burst of bubbles from its mouth and reacts:
+  - swimmers turn to face the other way and dart off fast (~1 s), then carry on as normal;
+  - crab scuttles away sideways fast (toward the roomier side), no flip;
+  - starfish does a quick wiggle.
+- A darting creature ignores food until the dart ends.
+- Tapping open water (no creature) shows the controls bar instead.
+
 ### Feeding
 - Feed drops 8–12 pellets near a random spot along the top (or where the bar was tapped, builder's call), drifting slightly as they sink.
 - Each swimmer, while food exists, targets the pellet nearest its mouth and swims faster to it; reaching it eats it (pellet disappears, tiny "chomp" squash).

@@ -171,3 +171,94 @@ test('a fish chasing food does not flip back and forth', () => {
     }
   }
 });
+
+// ---- tap reactions -------------------------------------------------------
+import { hitTest, startle, drawOrder, mouthPoint } from '../public/js/creatures.js';
+
+test('hitTest finds the creature under the finger, or nothing', () => {
+  const rng = seededRng(40);
+  const a = createCreature('clownfish', WORLD, rng); a.x = 200; a.y = 150;
+  const b = createCreature('bubblefish', WORLD, rng); b.x = 600; b.y = 150;
+  assert.equal(hitTest([a, b], 205, 152, WORLD), a);
+  assert.equal(hitTest([a, b], 600, 150, WORLD), b);
+  assert.equal(hitTest([a, b], 400, 150, WORLD), null);
+});
+
+test('hitTest picks the one drawn on top', () => {
+  const rng = seededRng(41);
+  const back = createCreature('clownfish', WORLD, rng); back.x = 300; back.y = 150;
+  const front = createCreature('bubblefish', WORLD, rng); front.x = 300; front.y = 160;
+  const order = drawOrder([front, back]);
+  assert.equal(order[order.length - 1], front, 'lower swimmer drawn last');
+  assert.equal(hitTest([front, back], 300, 155, WORLD), front);
+});
+
+test('hitTest finds a crawler on the sand', () => {
+  const rng = seededRng(42);
+  const crab = createCreature('crab', WORLD, rng); crab.x = 400;
+  const { halfH } = dims(crab, WORLD);
+  assert.equal(hitTest([crab], 400, WORLD.floorY - halfH, WORLD), crab);
+});
+
+test('tapped fish turns around and darts the other way', () => {
+  for (const id of ['clownfish', 'bubblefish', 'swordfish', 'seahorse']) {
+    const rng = seededRng(43);
+    const c = createCreature(id, WORLD, rng);
+    c.x = WORLD.w / 2; c.y = 150; c.state = 'rest'; c.timer = 5; c.turnCooldown = 0.5;
+    const wasRight = facesRight(c);
+    startle(c, WORLD, rng);
+    assert.equal(facesRight(c), !wasRight, `${id} turned around (even during turn cooldown)`);
+    assert.equal(c.state, 'dart');
+    const x0 = c.x;
+    for (let i = 0; i < 15; i++) stepCreature(c, 1 / 30, WORLD, [], rng);
+    const moved = c.x - x0;
+    assert.ok(wasRight ? moved < -5 : moved > 5, `${id} darted the new way (moved ${moved.toFixed(1)})`);
+    assert.equal(facesRight(c), !wasRight, `${id} kept facing while darting`);
+  }
+});
+
+test('a dart is fast and then settles back to normal', () => {
+  const rng = seededRng(44);
+  const c = createCreature('clownfish', WORLD, rng);
+  c.x = WORLD.w / 2; c.y = 150;
+  startle(c, WORLD, rng);
+  let top = 0;
+  for (let i = 0; i < 30 * 4; i++) { stepCreature(c, 1 / 30, WORLD, [], rng); top = Math.max(top, Math.hypot(c.vx, c.vy)); }
+  assert.ok(top > CREATURES.clownfish.speed * WORLD.w * 1.5, 'faster than normal swimming');
+  assert.notEqual(c.state, 'dart', 'dart finished');
+});
+
+test('a darting fish ignores food until it settles, then eats', () => {
+  const rng = seededRng(45);
+  const c = createCreature('clownfish', WORLD, rng);
+  c.x = WORLD.w / 2; c.y = 150;
+  startle(c, WORLD, rng);
+  const pellets = [{ x: c.x, y: 150, vy: 0, phase: 0, onFloor: false, age: 0, floorAge: 0 }];
+  stepCreature(c, 1 / 30, WORLD, pellets, rng);
+  assert.equal(c.state, 'dart');
+  for (let i = 0; i < 30 * 10 && pellets.length; i++) stepCreature(c, 1 / 30, WORLD, pellets, rng);
+  assert.equal(pellets.length, 0);
+});
+
+test('tapped crab scuttles away without flipping; starfish wiggles', () => {
+  const rng = seededRng(46);
+  const crab = createCreature('crab', WORLD, rng); crab.x = WORLD.w / 2;
+  startle(crab, WORLD, rng);
+  const x0 = crab.x;
+  for (let i = 0; i < 30; i++) stepCreature(crab, 1 / 30, WORLD, [], rng);
+  assert.equal(crab.flip, false);
+  assert.ok(Math.abs(crab.x - x0) > WORLD.w * 0.05, 'crab moved');
+  assert.equal(crab.y, WORLD.floorY);
+  const star = createCreature('starfish', WORLD, rng);
+  startle(star, WORLD, rng);
+  assert.ok(star.wiggle > 0);
+});
+
+test('mouthPoint is on the facing side', () => {
+  const rng = seededRng(47);
+  const c = createCreature('clownfish', WORLD, rng); c.x = 300; c.y = 150;
+  c.flip = false; // clownfish naturally faces right
+  assert.ok(mouthPoint(c, WORLD).x > 300);
+  c.flip = true;
+  assert.ok(mouthPoint(c, WORLD).x < 300);
+});

@@ -1,6 +1,8 @@
 // littlefishes: wires state, creatures, feeding and the renderer together.
 
-import { CREATURES, MAX_DT, createCreature, stepCreature, clampToBounds } from './creatures.js';
+import { CREATURES, MAX_DT, createCreature, stepCreature, clampToBounds,
+  hitTest, startle, mouthPoint, sizeUnit } from './creatures.js';
+import { addBubbles, stepBubbles } from './bubbles.js';
 import { addPellets, stepPellets, clampPellets } from './feed.js';
 import { loadState, saveState } from './state.js';
 import { findBackground, findForeground, DEFAULT_FLOOR_Y, BACKGROUNDS } from './scenes.js';
@@ -25,6 +27,7 @@ export const app = {
   state: loadState(localStorage),
   creatures: [],
   pellets: [],
+  bubbles: [],
   sprites: {},
   // hooks the UI/uploads can replace to resolve custom ("up:") pictures
   resolveBackground: async id => {
@@ -50,6 +53,17 @@ export const app = {
 
   feed(x) { addPellets(app.pellets, world, rng, x); },
 
+  /** Screen tap/click at (x, y) in CSS px. Returns true if it hit a creature. */
+  tap(x, y) {
+    // the whole scene is shifted by the burn-in drift
+    const c = hitTest(app.creatures, x - scene.drift.x, y - scene.drift.y, world);
+    if (!c) return false;
+    startle(c, world, rng);
+    const m = mouthPoint(c, world);
+    addBubbles(app.bubbles, m.x, m.y - 4, rng, Math.max(0.8, sizeUnit(world) / 400));
+    return true;
+  },
+
   async setScene() {
     try {
       const { img, floorY } = await app.resolveBackground(app.state.backgroundId);
@@ -73,13 +87,20 @@ function onResize() {
 }
 window.addEventListener('resize', onResize);
 
+// Taps on creatures (the controls bar in ui.js handles taps on open water)
+canvas.addEventListener('pointerdown', e => {
+  const r = canvas.getBoundingClientRect();
+  app.lastTapHitCreature = app.tap(e.clientX - r.left, e.clientY - r.top);
+});
+
 let last = performance.now();
 function frame(now) {
   const dt = Math.min((now - last) / 1000, MAX_DT);
   last = now;
   stepPellets(app.pellets, dt, world);
+  stepBubbles(app.bubbles, dt, world);
   for (const c of app.creatures) stepCreature(c, dt, world, app.pellets, rng);
-  scene.draw(dt, app.creatures, app.pellets, app.sprites);
+  scene.draw(dt, app.creatures, app.pellets, app.sprites, app.bubbles);
   requestAnimationFrame(frame);
 }
 

@@ -46,6 +46,8 @@ const ACCEL = 2.5;       // how quickly velocity follows the desired velocity
 const ARRIVE = 0.12;     // slow down within this fraction of width
 const TOP_MARGIN = 0.04; // keep swimmers this far below the top
 const TURN_COOLDOWN = 0.7; // seconds before a creature may turn around again
+const DART_SEC = 1.2;      // how long a tapped creature darts
+const DART_BOOST = 2.5;    // dart speed vs normal
 
 export function sizeUnit(world) {
   return Math.min(world.h, world.w);
@@ -75,7 +77,7 @@ export function createCreature(id, world, rng) {
   if (!CREATURES[id]) throw new Error(`unknown creature ${id}`);
   const c = { id, x: 0, y: 0, vx: 0, vy: 0, flip: false, angle: 0,
     state: 'rest', target: null, timer: rand(rng, 0, 2), phase: rng() * Math.PI * 2,
-    bob: 0, chomp: 0, spin: 0, turnCooldown: 0 };
+    bob: 0, chomp: 0, spin: 0, turnCooldown: 0, wiggle: 0 };
   const b = bounds(c, world);
   c.x = rand(rng, b.x0, b.x1);
   c.y = rand(rng, b.y0, b.y1);
@@ -101,7 +103,56 @@ function pickTarget(c, world, rng) {
   return { x, y };
 }
 
-function mouth(c, world) {
+/** Crawlers first, then swimmers top to bottom (lower ones drawn in front). */
+export function drawOrder(creatures) {
+  const crawl = creatures.filter(c => CREATURES[c.id].kind === 'crawler');
+  const swim = creatures.filter(c => CREATURES[c.id].kind !== 'crawler').sort((a, b) => a.y - b.y);
+  return [...crawl, ...swim];
+}
+
+/** Where the sprite's centre is drawn (crawlers stand on their feet). */
+export function spriteCentre(c, world) {
+  const { halfH } = dims(c, world);
+  const y = CREATURES[c.id].kind === 'crawler' ? c.y - halfH * 0.84 : c.y;
+  return { x: c.x, y: y + c.bob };
+}
+
+/** The creature drawn on top at (x, y), or null. */
+export function hitTest(creatures, x, y, world) {
+  const order = drawOrder(creatures);
+  for (let i = order.length - 1; i >= 0; i--) {
+    const c = order[i];
+    const { halfW, halfH } = dims(c, world);
+    const p = spriteCentre(c, world);
+    if (Math.abs(x - p.x) < halfW * 0.85 && Math.abs(y - p.y) < halfH * 0.9) return c;
+  }
+  return null;
+}
+
+/** Tapped: swimmers turn around and dart off; crab scuttles away; starfish wiggles. */
+export function startle(c, world, rng) {
+  const d = CREATURES[c.id];
+  if (d.style === 'starfish') { c.wiggle = 1; return; }
+  const b = bounds(c, world);
+  let dir;
+  if (d.kind === 'crawler') {
+    dir = c.x < world.w / 2 ? 1 : -1;            // toward the roomier side
+  } else {
+    c.flip = !c.flip;
+    c.turnCooldown = DART_SEC + 0.3;
+    dir = facesRight(c) ? 1 : -1;
+  }
+  const dist = world.w * (0.25 + rng() * 0.15);
+  c.target = {
+    x: clamp(c.x + dir * dist, b.x0, b.x1),
+    y: d.kind === 'crawler' ? world.floorY : clamp(c.y + (rng() - 0.5) * 0.15 * world.h, b.y0, b.y1),
+  };
+  c.state = 'dart';
+  c.timer = DART_SEC;
+  c.vx = dir * d.speed * world.w * 1.5;
+}
+
+export function mouthPoint(c, world) {
   if (CREATURES[c.id].kind === 'crawler') return { x: c.x, y: c.y };
   const { halfW } = dims(c, world);
   return { x: c.x + (facesRight(c) ? 1 : -1) * halfW * 0.8, y: c.y };
@@ -115,12 +166,18 @@ export function stepCreature(c, dt, world, pellets, rng) {
 
   // food first
   const food = pellets.length ? nearestPellet(pellets, c.x, c.y, { floorOnly: crawler }) : null;
-  const wantsFood = food && (crawler || !food.onFloor);
+  const darting = c.state === 'dart';
+  const wantsFood = food && (crawler || !food.onFloor) && !darting;
   if (wantsFood) {
     c.state = 'eat';
     c.target = { x: food.x, y: crawler ? world.floorY : food.y };
   } else if (c.state === 'eat') {
     c.state = 'rest'; c.timer = rand(rng, 0.3, 1.2); c.target = null;
+  }
+
+  if (darting) {
+    c.timer -= dt;
+    if (c.timer <= 0) { c.state = 'rest'; c.timer = rand(rng, 0.5, 1.5); c.target = null; }
   }
 
   if (c.state === 'rest') {
@@ -129,21 +186,21 @@ export function stepCreature(c, dt, world, pellets, rng) {
   }
 
   // steer toward target (eases in/out), or drift to a stop
-  const maxV = d.speed * world.w * (c.state === 'eat' ? EAT_BOOST : 1);
+  const maxV = d.speed * world.w * (c.state === 'eat' ? EAT_BOOST : c.state === 'dart' ? DART_BOOST : 1);
   let dvx = 0, dvy = 0;
   if (c.target && c.state !== 'rest') {
     let tx, ty;
     if (c.state === 'eat') {
       // line the mouth up with the pellet, not the body centre
-      const m = mouth(c, world);
+      const m = mouthPoint(c, world);
       tx = c.x + (c.target.x - m.x); ty = c.y + (c.target.y - m.y);
     } else { tx = c.target.x; ty = c.target.y; }
     const dx = tx - c.x, dy = crawler ? 0 : ty - c.y;
     const dist = Math.hypot(dx, dy);
     const slow = Math.min(1, dist / (ARRIVE * world.w));
-    const v = maxV * Math.max(slow, c.state === 'eat' ? 0.85 : 0);
+    const v = maxV * Math.max(slow, c.state === 'eat' ? 0.85 : c.state === 'dart' ? 0.3 : 0);
     if (dist > 0.5) { dvx = (dx / dist) * v; dvy = (dy / dist) * v; }
-    if (c.state === 'move' && dist < Math.max(4, world.w * 0.01)) {
+    if ((c.state === 'move' || c.state === 'dart') && dist < Math.max(4, world.w * 0.01)) {
       c.state = 'rest'; c.timer = rand(rng, s.rest[0], s.rest[1]); c.target = null;
     }
   }
@@ -158,7 +215,7 @@ export function stepCreature(c, dt, world, pellets, rng) {
 
   // eat when the mouth reaches the pellet
   if (c.state === 'eat' && food) {
-    const m = mouth(c, world);
+    const m = mouthPoint(c, world);
     const reach = Math.max(8, halfH * 0.6);
     if (Math.hypot(m.x - food.x, crawler ? 0 : m.y - food.y) < reach) {
       eatPellet(pellets, food);
@@ -166,6 +223,7 @@ export function stepCreature(c, dt, world, pellets, rng) {
     }
   }
   c.chomp = Math.max(0, c.chomp - dt);
+  c.wiggle = Math.max(0, c.wiggle - dt);
 
   // looks: facing, tilt, bob
   c.phase += dt * (d.style === 'crab' ? 9 : 2);
@@ -176,7 +234,9 @@ export function stepCreature(c, dt, world, pellets, rng) {
   if (d.facing !== 'none') {
     let wantRight = null;
     const { halfW } = dims(c, world);
-    if (c.state === 'eat' && c.target) {
+    if (c.state === 'dart') {
+      // keep facing the way it turned
+    } else if (c.state === 'eat' && c.target) {
       const dx = c.target.x - c.x;
       if (Math.abs(dx) > halfW * 0.4) wantRight = dx > 0;
     } else if (Math.abs(c.vx) > maxV * 0.15) {
@@ -192,7 +252,7 @@ export function stepCreature(c, dt, world, pellets, rng) {
     if (d.style === 'starfish') {
       c.spin += (rng() - 0.5) * dt * 0.2;
       c.spin = clamp(c.spin, -0.3, 0.3);
-      c.angle = c.spin;
+      c.angle = c.spin + Math.sin(c.phase * 12) * 0.3 * c.wiggle;
     }
   } else {
     const dir = facesRight(c) ? 1 : -1;

@@ -3,7 +3,7 @@
 // sand stays put. Everything is drawn ~3% zoomed and slowly drifts a few
 // pixels every so often so nothing sits still long enough to burn in.
 
-import { CREATURES, dims } from './creatures.js';
+import { CREATURES, dims, drawOrder, spriteCentre } from './creatures.js';
 
 const ZOOM = 1.03;
 const MAX_DPR = 2;
@@ -70,9 +70,8 @@ export function createScene(canvas, { driftEverySec = 600 } = {}) {
     const { halfW, halfH } = dims(c, world);
     const w = halfW * 2, h = halfH * 2;
     ctx.save();
-    // crawlers: y is the feet; swimmers: y is the centre
-    const cy = d.kind === 'crawler' ? c.y - h / 2 + h * 0.08 : c.y;
-    ctx.translate(c.x, cy + c.bob);
+    const p = spriteCentre(c, world);
+    ctx.translate(p.x, p.y);
     ctx.rotate(c.angle);
     let sx = c.flip ? -1 : 1, sy = 1;
     if (d.style === 'puffer') { const k = 1 + 0.03 * Math.sin(c.phase * 1.3); sx *= k; sy *= k; }
@@ -94,7 +93,22 @@ export function createScene(canvas, { driftEverySec = 600 } = {}) {
     ctx.globalAlpha = 1;
   }
 
-  function draw(dt, creatures, pellets, sprites) {
+  function drawBubbles(bubbles) {
+    ctx.lineWidth = 1.2;
+    for (const b of bubbles) {
+      if (b.delay > 0) continue;
+      const fade = Math.min(1, (b.life - b.age) / 0.4);
+      ctx.globalAlpha = 0.85 * fade;
+      ctx.strokeStyle = '#e8fbff';
+      ctx.fillStyle = 'rgba(200,240,255,0.18)';
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(b.x - b.r * 0.35, b.y - b.r * 0.35, b.r * 0.25, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function draw(dt, creatures, pellets, sprites, bubbles = []) {
     stepDrift(dt);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.imageSmoothingEnabled = true;
@@ -103,13 +117,12 @@ export function createScene(canvas, { driftEverySec = 600 } = {}) {
     ctx.fillRect(0, 0, W, H);
     ctx.translate(drift.x, drift.y);
     if (bg) drawCover(bg);
-    const crawlers = creatures.filter(c => CREATURES[c.id].kind === 'crawler');
-    const swimmers = creatures.filter(c => CREATURES[c.id].kind !== 'crawler').sort((a, b) => a.y - b.y);
-    for (const c of [...crawlers, ...swimmers]) if (sprites[c.id]) drawCreature(c, sprites[c.id]);
+    for (const c of drawOrder(creatures)) if (sprites[c.id]) drawCreature(c, sprites[c.id]);
     drawPellets(pellets);
+    drawBubbles(bubbles);
     if (fg) drawCover(fg);
   }
 
   resize();
-  return { resize, setBackground, setForeground, draw, world };
+  return { resize, setBackground, setForeground, draw, world, drift };
 }
