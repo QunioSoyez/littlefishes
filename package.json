@@ -6,7 +6,7 @@
   "description": "A cartoon aquarium for a spare phone on your desk.",
   "license": "MIT",
   "scripts": {
-    "test": "node --test tests/",
+    "test": "node --test \"tests/**/*.test.js\"",
     "dev": "wrangler dev",
     "deploy": "wrangler deploy"
   },
