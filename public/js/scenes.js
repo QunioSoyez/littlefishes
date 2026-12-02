@@ -9,7 +9,10 @@ export const BACKGROUNDS = [
     thumb: 'assets/backgrounds/thumbs/reef.webp', floorY: 0.87 },
 ];
 
-export const FOREGROUNDS = [];
+export const FOREGROUNDS = [
+  { id: 'reef-coral', name: 'Reef coral', src: 'assets/foregrounds/reef-coral.webp',
+    thumb: 'assets/foregrounds/thumbs/reef-coral.webp' },
+];
 
 export const findBackground = id => BACKGROUNDS.find(b => b.id === id) ?? null;
 export const findForeground = id => FOREGROUNDS.find(f => f.id === id) ?? null;
