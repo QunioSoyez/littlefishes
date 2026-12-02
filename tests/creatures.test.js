@@ -262,3 +262,31 @@ test('mouthPoint is on the facing side', () => {
   c.flip = true;
   assert.ok(mouthPoint(c, WORLD).x < 300);
 });
+
+// ---- final review fixes ----------------------------------------------------
+test('review #1: fish go for falling food even when a sand pellet is nearer', () => {
+  const rng = seededRng(60);
+  const c = createCreature('clownfish', WORLD, rng);
+  c.x = 400; c.y = WORLD.floorY - 40;
+  const pellets = [
+    { x: 410, y: WORLD.floorY, vy: 0, phase: 0, onFloor: true, age: 0, floorAge: 0 },
+    { x: 600, y: 40, vy: 0.07, phase: 0, onFloor: false, age: 0, floorAge: 0 },
+  ];
+  stepCreature(c, 1 / 30, WORLD, pellets, rng);
+  assert.equal(c.state, 'eat');
+  assert.equal(c.target.x, 600);
+});
+
+test('review #2: a crawler can eat a pellet that landed right by the edge', () => {
+  const world = { w: 800, h: 400, floorY: 330 };
+  for (const x of [2, 798]) {
+    const rng = seededRng(61);
+    const crab = createCreature('crab', world, rng);
+    crab.x = 400;
+    const pellets = [{ x, y: world.floorY, vy: 0, phase: 0, onFloor: true, age: 0, floorAge: 0 }];
+    for (let i = 0; i < 30 * 30 && pellets.length; i++) stepCreature(crab, 1 / 30, world, pellets, rng);
+    assert.equal(pellets.length, 0, `pellet at x=${x} eaten`);
+    stepCreature(crab, 1 / 30, world, pellets, rng);
+    assert.notEqual(crab.state, 'eat', 'stops chasing once it is gone');
+  }
+});

@@ -93,3 +93,8 @@ test('clampPellets after resize keeps pellets inside and floor pellets on the fl
   assert.ok(p[0].x <= small.w);
   assert.equal(p[1].y, small.floorY);
 });
+
+test('nearestPellet sinkingOnly ignores pellets on the sand', () => {
+  const p = [{ x: 100, y: WORLD.floorY, onFloor: true }, { x: 800, y: 50, onFloor: false }];
+  assert.equal(nearestPellet(p, 100, WORLD.floorY - 10, { sinkingOnly: true }), p[1]);
+});

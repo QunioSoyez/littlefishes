@@ -49,7 +49,8 @@ export const app = {
   /** Make the creatures on screen match state.tank. */
   syncTank() {
     for (const id of Object.keys(CREATURES)) {
-      const want = app.state.tank[id] ?? 0;
+      // a creature whose picture didn't load stays out (no invisible creatures)
+      const want = app.sprites[id] ? app.state.tank[id] ?? 0 : 0;
       const have = app.creatures.filter(c => c.id === id);
       for (let i = have.length; i < want; i++) app.creatures.push(createCreature(id, world, rng));
       for (let i = want; i < have.length; i++) app.creatures.splice(app.creatures.lastIndexOf(have[i]), 1);
@@ -76,7 +77,8 @@ export const app = {
     } catch (e) {
       console.warn(e);
       const b = BACKGROUNDS[0];
-      scene.setBackground(await loadImage(b.src), b.floorY);
+      try { scene.setBackground(await loadImage(b.src), b.floorY); }
+      catch (e2) { console.warn(e2); scene.setBackground(null, b.floorY); } // plain water, tank still runs
     }
     try { scene.setForeground(await app.resolveForeground(app.state.foregroundId)); }
     catch (e) { console.warn(e); scene.setForeground(null); }
@@ -114,7 +116,8 @@ function frame(now) {
 initUI(app);
 
 async function start() {
-  await Promise.all(Object.entries(CREATURES).map(async ([id, d]) => {
+  // one picture failing to load (shaky first visit) must not stop the whole tank
+  await Promise.allSettled(Object.entries(CREATURES).map(async ([id, d]) => {
     app.sprites[id] = await loadImage(d.sprite);
   }));
   await app.setScene();

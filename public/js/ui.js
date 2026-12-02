@@ -104,17 +104,27 @@ export function initUI(app) {
   });
 
   // ---- scene panel --------------------------------------------------------
+  // thumbnails of your own pictures are object URLs: release the old ones on every redraw
+  let thumbUrls = [];
+  function thumbUrl(blob) {
+    const u = URL.createObjectURL(blob);
+    thumbUrls.push(u);
+    return u;
+  }
+
   async function renderScene() {
+    for (const u of thumbUrls) URL.revokeObjectURL(u);
+    thumbUrls = [];
     const [bgUps, fgUps] = await Promise.all([
       listUploads('background').catch(() => []), listUploads('foreground').catch(() => [])]);
     fillRow($('#bg-row'), 'background', [
       ...BACKGROUNDS.map(b => ({ id: b.id, name: b.name, thumb: b.thumb })),
-      ...bgUps.map(u => ({ id: u.id, name: u.name, blob: u.blob, mine: true })),
+      ...bgUps.map(u => ({ id: u.id, name: u.name, blob: u.thumb, mine: true })),
     ]);
     fillRow($('#fg-row'), 'foreground', [
       { id: null, name: 'None' },
       ...FOREGROUNDS.map(f => ({ id: f.id, name: f.name, thumb: f.thumb })),
-      ...fgUps.map(u => ({ id: u.id, name: u.name, blob: u.blob, mine: true })),
+      ...fgUps.map(u => ({ id: u.id, name: u.name, blob: u.thumb, mine: true })),
     ]);
   }
 
@@ -133,7 +143,7 @@ export function initUI(app) {
       if (item.thumb || item.blob) {
         const img = document.createElement('img');
         img.alt = '';
-        img.src = item.thumb ?? URL.createObjectURL(item.blob);
+        img.src = item.thumb ?? thumbUrl(item.blob);
         btn.append(img);
       } else {
         btn.classList.add('none');

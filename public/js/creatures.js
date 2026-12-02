@@ -165,12 +165,17 @@ export function stepCreature(c, dt, world, pellets, rng) {
   const { halfH } = dims(c, world);
 
   // food first
-  const food = pellets.length ? nearestPellet(pellets, c.x, c.y, { floorOnly: crawler }) : null;
+  // swimmers only chase pellets still in the water; crawlers only ones on the sand
+  const food = pellets.length
+    ? nearestPellet(pellets, c.x, c.y, crawler ? { floorOnly: true } : { sinkingOnly: true }) : null;
   const darting = c.state === 'dart';
-  const wantsFood = food && (crawler || !food.onFloor) && !darting;
+  const wantsFood = food && !darting;
+  const b0 = bounds(c, world);
+  // a crawler can't walk past the screen edge, so aim for the closest spot it can reach
+  const foodX = food ? (crawler ? clamp(food.x, b0.x0, b0.x1) : food.x) : 0;
   if (wantsFood) {
     c.state = 'eat';
-    c.target = { x: food.x, y: crawler ? world.floorY : food.y };
+    c.target = { x: foodX, y: crawler ? world.floorY : food.y };
   } else if (c.state === 'eat') {
     c.state = 'rest'; c.timer = rand(rng, 0.3, 1.2); c.target = null;
   }
@@ -217,7 +222,7 @@ export function stepCreature(c, dt, world, pellets, rng) {
   if (c.state === 'eat' && food) {
     const m = mouthPoint(c, world);
     const reach = Math.max(8, halfH * 0.6);
-    if (Math.hypot(m.x - food.x, crawler ? 0 : m.y - food.y) < reach) {
+    if (Math.hypot(m.x - foodX, crawler ? 0 : m.y - food.y) < reach) {
       eatPellet(pellets, food);
       c.chomp = 0.25;
     }

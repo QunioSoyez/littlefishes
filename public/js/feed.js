@@ -47,10 +47,11 @@ export function stepPellets(pellets, dt, world) {
   }
 }
 
-export function nearestPellet(pellets, x, y, { floorOnly = false } = {}) {
+export function nearestPellet(pellets, x, y, { floorOnly = false, sinkingOnly = false } = {}) {
   let best = null, bestD = Infinity;
   for (const p of pellets) {
     if (floorOnly && !p.onFloor) continue;
+    if (sinkingOnly && p.onFloor) continue;
     const d = (p.x - x) ** 2 + (p.y - y) ** 2;
     if (d < bestD) { bestD = d; best = p; }
   }
