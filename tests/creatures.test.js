@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { CREATURES, DEFAULT_TANK, MAX_DT, createCreature, stepCreature,
-  clampToBounds, facesRight } from '../public/js/creatures.js';
+  clampToBounds, facesRight, dims } from '../public/js/creatures.js';
 import { addPellets, stepPellets } from '../public/js/feed.js';
 import { seededRng, WORLD } from './helpers.js';
 
@@ -141,4 +141,33 @@ test('clampToBounds after resize', () => {
   assert.ok(crab.x <= small.w);
   assert.equal(crab.y, small.floorY);
   assert.ok(fish.target === null || fish.target.x <= small.w);
+});
+
+test('portrait screens keep creatures a sensible size', () => {
+  const portrait = { w: 412, h: 915, floorY: 800 };
+  const rng = seededRng(21);
+  for (const id of Object.keys(CREATURES)) {
+    const c = createCreature(id, portrait, rng);
+    const { halfW } = dims(c, portrait);
+    assert.ok(halfW * 2 < portrait.w * 0.5, `${id} is ${Math.round(halfW * 2)}px wide`);
+  }
+});
+
+test('a fish chasing food does not flip back and forth', () => {
+  for (const seed of [31, 32, 33, 34, 35]) {
+    const rng = seededRng(seed);
+    for (const id of ['clownfish', 'bubblefish', 'swordfish', 'pufferfish', 'stingray']) {
+      const c = createCreature(id, WORLD, rng);
+      const pellets = [];
+      addPellets(pellets, WORLD, rng, c.x);   // food right on top of the fish
+      let flips = 0, last = c.flip;
+      for (let i = 0; i < 30 * 15; i++) {
+        stepPellets(pellets, 1 / 30, WORLD);
+        stepCreature(c, 1 / 30, WORLD, pellets, rng);
+        if (c.flip !== last) { flips++; last = c.flip; }
+      }
+      // ~10 pellets: turning at most about once per pellet is fine; jitter is dozens
+      assert.ok(flips <= 12, `${id} seed ${seed} flipped ${flips} times in 15 s`);
+    }
+  }
 });

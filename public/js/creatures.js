@@ -3,7 +3,8 @@
 // World: { w, h, floorY } in CSS pixels.
 // Swimmers: (x, y) is the sprite centre.
 // Crawlers: (x, y) is the middle of the feet; y is always world.floorY.
-// size  = sprite height as a fraction of world height
+// size  = sprite height as a fraction of sizeUnit(world) (= world height in
+//         landscape, width in portrait: same pixel size either way)
 // speed = fraction of world width per second
 // aspect = sprite width / height (from the generated assets)
 
@@ -44,10 +45,15 @@ const EAT_BOOST = 1.6;   // swim faster toward food
 const ACCEL = 2.5;       // how quickly velocity follows the desired velocity
 const ARRIVE = 0.12;     // slow down within this fraction of width
 const TOP_MARGIN = 0.04; // keep swimmers this far below the top
+const TURN_COOLDOWN = 0.7; // seconds before a creature may turn around again
+
+export function sizeUnit(world) {
+  return Math.min(world.h, world.w);
+}
 
 export function dims(c, world) {
   const d = CREATURES[c.id];
-  const h = d.size * world.h;
+  const h = d.size * sizeUnit(world);
   return { halfW: (h * d.aspect) / 2, halfH: h / 2 };
 }
 
@@ -69,7 +75,7 @@ export function createCreature(id, world, rng) {
   if (!CREATURES[id]) throw new Error(`unknown creature ${id}`);
   const c = { id, x: 0, y: 0, vx: 0, vy: 0, flip: false, angle: 0,
     state: 'rest', target: null, timer: rand(rng, 0, 2), phase: rng() * Math.PI * 2,
-    bob: 0, chomp: 0, spin: 0 };
+    bob: 0, chomp: 0, spin: 0, turnCooldown: 0 };
   const b = bounds(c, world);
   c.x = rand(rng, b.x0, b.x1);
   c.y = rand(rng, b.y0, b.y1);
@@ -163,9 +169,23 @@ export function stepCreature(c, dt, world, pellets, rng) {
 
   // looks: facing, tilt, bob
   c.phase += dt * (d.style === 'crab' ? 9 : 2);
-  if (d.facing !== 'none' && Math.abs(c.vx) > maxV * 0.08) {
-    const wantRight = c.vx > 0;
-    c.flip = (d.facing === 'right') !== wantRight;
+  // Facing: chasing food -> face the pellet (with a dead zone around the body);
+  // otherwise face the way it's clearly moving. A short cooldown stops
+  // back-and-forth flipping (turning moves the mouth, which moves the aim).
+  c.turnCooldown = Math.max(0, c.turnCooldown - dt);
+  if (d.facing !== 'none') {
+    let wantRight = null;
+    const { halfW } = dims(c, world);
+    if (c.state === 'eat' && c.target) {
+      const dx = c.target.x - c.x;
+      if (Math.abs(dx) > halfW * 0.4) wantRight = dx > 0;
+    } else if (Math.abs(c.vx) > maxV * 0.15) {
+      wantRight = c.vx > 0;
+    }
+    if (wantRight !== null && wantRight !== facesRight(c) && c.turnCooldown === 0) {
+      c.flip = !c.flip;
+      c.turnCooldown = TURN_COOLDOWN;
+    }
   }
   if (d.style === 'seahorse' || crawler) {
     c.angle = 0;
