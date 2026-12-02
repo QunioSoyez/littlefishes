@@ -1,0 +1,194 @@
+// Creature definitions and movement. Pure logic, no drawing.
+//
+// World: { w, h, floorY } in CSS pixels.
+// Swimmers: (x, y) is the sprite centre.
+// Crawlers: (x, y) is the middle of the feet; y is always world.floorY.
+// size  = sprite height as a fraction of world height
+// speed = fraction of world width per second
+// aspect = sprite width / height (from the generated assets)
+
+import { nearestPellet, eatPellet } from './feed.js';
+
+export const MAX_DT = 0.1;
+
+export const CREATURES = {
+  bubblefish: { name: 'Bubblefish', facing: 'left',  kind: 'swimmer', size: 0.15, aspect: 1.26, speed: 0.060, style: 'fish' },
+  clownfish:  { name: 'Clownfish',  facing: 'right', kind: 'swimmer', size: 0.14, aspect: 1.29, speed: 0.070, style: 'fish' },
+  pufferfish: { name: 'Pufferfish', facing: 'left',  kind: 'swimmer', size: 0.15, aspect: 1.16, speed: 0.040, style: 'puffer' },
+  swordfish:  { name: 'Swordfish',  facing: 'left',  kind: 'swimmer', size: 0.15, aspect: 1.86, speed: 0.140, style: 'sword' },
+  stingray:   { name: 'Stingray',   facing: 'left',  kind: 'swimmer', size: 0.17, aspect: 1.65, speed: 0.050, style: 'ray' },
+  seahorse:   { name: 'Seahorse',   facing: 'left',  kind: 'swimmer', size: 0.17, aspect: 0.53, speed: 0.025, style: 'seahorse' },
+  crab:       { name: 'Crab',       facing: 'none',  kind: 'crawler', size: 0.10, aspect: 2.16, speed: 0.060, style: 'crab' },
+  starfish:   { name: 'Starfish',   facing: 'none',  kind: 'crawler', size: 0.10, aspect: 1.13, speed: 0.008, style: 'starfish' },
+};
+for (const [id, d] of Object.entries(CREATURES)) {
+  d.sprite = `assets/creatures/${id}.webp`;
+  d.thumb = `assets/creatures/thumbs/${id}.webp`;
+}
+
+export const DEFAULT_TANK = { clownfish: 1, bubblefish: 1, pufferfish: 1, seahorse: 1, crab: 1, starfish: 1 };
+
+// Per-style behaviour: rest seconds [min,max], how far a move goes
+// (fraction of width; null = anywhere), bob amplitude (fraction of sprite height)
+const STYLE = {
+  fish:     { rest: [1, 4],     reach: null, bob: 0.04 },
+  puffer:   { rest: [1.5, 4],   reach: 0.35, bob: 0.06 },
+  sword:    { rest: [0.5, 2],   reach: null, bob: 0.02, long: true },
+  ray:      { rest: [1, 3],     reach: null, bob: 0.05 },
+  seahorse: { rest: [2, 5],     reach: 0.2,  bob: 0.08 },
+  crab:     { rest: [0.5, 2.5], reach: 0.3,  bob: 0 },
+  starfish: { rest: [3, 8],     reach: 0.15, bob: 0 },
+};
+
+const EAT_BOOST = 1.6;   // swim faster toward food
+const ACCEL = 2.5;       // how quickly velocity follows the desired velocity
+const ARRIVE = 0.12;     // slow down within this fraction of width
+const TOP_MARGIN = 0.04; // keep swimmers this far below the top
+
+export function dims(c, world) {
+  const d = CREATURES[c.id];
+  const h = d.size * world.h;
+  return { halfW: (h * d.aspect) / 2, halfH: h / 2 };
+}
+
+function bounds(c, world) {
+  const { halfW, halfH } = dims(c, world);
+  const d = CREATURES[c.id];
+  let x0 = halfW, x1 = world.w - halfW;
+  if (x0 > x1) x0 = x1 = world.w / 2;
+  if (d.kind === 'crawler') return { x0, x1, y0: world.floorY, y1: world.floorY };
+  let y0 = halfH + world.h * TOP_MARGIN, y1 = world.floorY - halfH * 0.5;
+  if (y0 > y1) y0 = y1 = world.floorY / 2;
+  return { x0, x1, y0, y1 };
+}
+
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const rand = (rng, a, b) => a + rng() * (b - a);
+
+export function createCreature(id, world, rng) {
+  if (!CREATURES[id]) throw new Error(`unknown creature ${id}`);
+  const c = { id, x: 0, y: 0, vx: 0, vy: 0, flip: false, angle: 0,
+    state: 'rest', target: null, timer: rand(rng, 0, 2), phase: rng() * Math.PI * 2,
+    bob: 0, chomp: 0, spin: 0 };
+  const b = bounds(c, world);
+  c.x = rand(rng, b.x0, b.x1);
+  c.y = rand(rng, b.y0, b.y1);
+  c.flip = CREATURES[id].facing !== 'none' && rng() < 0.5;
+  return c;
+}
+
+/** True when the creature is drawn facing right. */
+export function facesRight(c) {
+  const f = CREATURES[c.id].facing;
+  if (f === 'none') return false;
+  return (f === 'right') !== c.flip;
+}
+
+function pickTarget(c, world, rng) {
+  const d = CREATURES[c.id], s = STYLE[d.style], b = bounds(c, world);
+  let x;
+  if (s.long) x = c.x < world.w / 2 ? rand(rng, (b.x0 + b.x1) / 2, b.x1) : rand(rng, b.x0, (b.x0 + b.x1) / 2);
+  else if (s.reach) x = clamp(c.x + (rng() * 2 - 1) * s.reach * world.w, b.x0, b.x1);
+  else x = rand(rng, b.x0, b.x1);
+  let y = rand(rng, b.y0, b.y1);
+  if (d.style === 'seahorse') y = clamp(c.y + (rng() * 2 - 1) * 0.15 * world.h, b.y0, b.y1);
+  return { x, y };
+}
+
+function mouth(c, world) {
+  if (CREATURES[c.id].kind === 'crawler') return { x: c.x, y: c.y };
+  const { halfW } = dims(c, world);
+  return { x: c.x + (facesRight(c) ? 1 : -1) * halfW * 0.8, y: c.y };
+}
+
+export function stepCreature(c, dt, world, pellets, rng) {
+  dt = Math.min(Math.max(dt, 0), MAX_DT);
+  const d = CREATURES[c.id], s = STYLE[d.style];
+  const crawler = d.kind === 'crawler';
+  const { halfH } = dims(c, world);
+
+  // food first
+  const food = pellets.length ? nearestPellet(pellets, c.x, c.y, { floorOnly: crawler }) : null;
+  const wantsFood = food && (crawler || !food.onFloor);
+  if (wantsFood) {
+    c.state = 'eat';
+    c.target = { x: food.x, y: crawler ? world.floorY : food.y };
+  } else if (c.state === 'eat') {
+    c.state = 'rest'; c.timer = rand(rng, 0.3, 1.2); c.target = null;
+  }
+
+  if (c.state === 'rest') {
+    c.timer -= dt;
+    if (c.timer <= 0) { c.state = 'move'; c.target = pickTarget(c, world, rng); }
+  }
+
+  // steer toward target (eases in/out), or drift to a stop
+  const maxV = d.speed * world.w * (c.state === 'eat' ? EAT_BOOST : 1);
+  let dvx = 0, dvy = 0;
+  if (c.target && c.state !== 'rest') {
+    let tx, ty;
+    if (c.state === 'eat') {
+      // line the mouth up with the pellet, not the body centre
+      const m = mouth(c, world);
+      tx = c.x + (c.target.x - m.x); ty = c.y + (c.target.y - m.y);
+    } else { tx = c.target.x; ty = c.target.y; }
+    const dx = tx - c.x, dy = crawler ? 0 : ty - c.y;
+    const dist = Math.hypot(dx, dy);
+    const slow = Math.min(1, dist / (ARRIVE * world.w));
+    const v = maxV * Math.max(slow, c.state === 'eat' ? 0.85 : 0);
+    if (dist > 0.5) { dvx = (dx / dist) * v; dvy = (dy / dist) * v; }
+    if (c.state === 'move' && dist < Math.max(4, world.w * 0.01)) {
+      c.state = 'rest'; c.timer = rand(rng, s.rest[0], s.rest[1]); c.target = null;
+    }
+  }
+  const k = Math.min(1, ACCEL * dt);
+  c.vx += (dvx - c.vx) * k;
+  c.vy += (dvy - c.vy) * k;
+  const sp = Math.hypot(c.vx, c.vy);
+  if (sp > maxV) { c.vx *= maxV / sp; c.vy *= maxV / sp; }
+  c.x += c.vx * dt;
+  c.y += crawler ? 0 : c.vy * dt;
+  clampToBounds(c, world, false);
+
+  // eat when the mouth reaches the pellet
+  if (c.state === 'eat' && food) {
+    const m = mouth(c, world);
+    const reach = Math.max(8, halfH * 0.6);
+    if (Math.hypot(m.x - food.x, crawler ? 0 : m.y - food.y) < reach) {
+      eatPellet(pellets, food);
+      c.chomp = 0.25;
+    }
+  }
+  c.chomp = Math.max(0, c.chomp - dt);
+
+  // looks: facing, tilt, bob
+  c.phase += dt * (d.style === 'crab' ? 9 : 2);
+  if (d.facing !== 'none' && Math.abs(c.vx) > maxV * 0.08) {
+    const wantRight = c.vx > 0;
+    c.flip = (d.facing === 'right') !== wantRight;
+  }
+  if (d.style === 'seahorse' || crawler) {
+    c.angle = 0;
+    if (d.style === 'starfish') {
+      c.spin += (rng() - 0.5) * dt * 0.2;
+      c.spin = clamp(c.spin, -0.3, 0.3);
+      c.angle = c.spin;
+    }
+  } else {
+    const dir = facesRight(c) ? 1 : -1;
+    const tilt = clamp((c.vy / Math.max(1, maxV)) * 0.35, -0.3, 0.3);
+    c.angle = tilt * dir;
+  }
+  c.bob = Math.sin(c.phase) * s.bob * halfH * 2;
+  if (d.style === 'crab') c.bob = c.state !== 'rest' ? Math.abs(Math.sin(c.phase)) * -halfH * 0.08 : 0;
+}
+
+/** Keep a creature (and its target) inside the current world, e.g. after rotate. */
+export function clampToBounds(c, world, includeTarget = true) {
+  const b = bounds(c, world);
+  c.x = clamp(c.x, b.x0, b.x1);
+  c.y = CREATURES[c.id].kind === 'crawler' ? world.floorY : clamp(c.y, b.y0, b.y1);
+  if (includeTarget && c.target) {
+    c.target = { x: clamp(c.target.x, b.x0, b.x1), y: clamp(c.target.y, b.y0, b.y1) };
+  }
+}
