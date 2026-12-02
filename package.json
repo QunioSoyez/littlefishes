@@ -1,0 +1,16 @@
+{
+  "name": "littlefishes",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A cartoon aquarium for a spare phone on your desk.",
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/",
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

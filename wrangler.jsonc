@@ -1,0 +1,8 @@
+{
+  // littlefishes: static site served as Cloudflare Worker static assets
+  "name": "littlefishes",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./public"
+  }
+}
